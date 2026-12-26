@@ -67,11 +67,20 @@ public class InventoryService {
     @Transactional
     public Product adjustStock(String productId, int quantity, AdjustmentType type,
                                 String reason, String referenceId, String performedBy) {
-        logger.info("Adjusting stock for product: {} by {} units (type: {})",
-                productId, quantity, type);
-
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new IllegalArgumentException("Product not found: " + productId));
+
+        return applyAdjustment(product, quantity, type, reason, referenceId, performedBy);
+    }
+
+    /**
+     * Apply an adjustment to an already loaded product, saving any other changes made to it.
+     */
+    private Product applyAdjustment(Product product, int quantity, AdjustmentType type,
+                                    String reason, String referenceId, String performedBy) {
+        String productId = product.getId();
+        logger.info("Adjusting stock for product: {} by {} units (type: {})",
+                productId, quantity, type);
 
         int quantityBefore = product.getStockQuantity();
         int quantityAfter = quantityBefore + quantity;
@@ -200,8 +209,8 @@ public class InventoryService {
         int currentReserved = product.getReservedQuantity() != null ? product.getReservedQuantity() : 0;
         product.setReservedQuantity(Math.max(0, currentReserved - quantity));
 
-        // Reduce actual stock
-        return adjustStock(productId, -quantity, AdjustmentType.SALE,
+        // Reduce actual stock; saves the reserved quantity in the same write
+        return applyAdjustment(product, -quantity, AdjustmentType.SALE,
                 "Order fulfilled", orderId, "SYSTEM");
     }
 
