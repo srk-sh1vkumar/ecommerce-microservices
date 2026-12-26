@@ -42,6 +42,9 @@ jobs:
   coverage-check:
     name: Coverage Check - ${{ matrix.service }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write  # to comment the coverage on the PR
 
     strategy:
       fail-fast: false
@@ -65,13 +68,13 @@ jobs:
 
       - name: Build common-lib
         run: |
-          cd common-lib
-          mvn clean install -DskipTests -U
+          # Run from the root: services also need the parent pom installed
+          mvn clean install -DskipTests -U -pl common-lib -am
 
       - name: Run tests and generate coverage
         run: |
           cd ${{ matrix.service }}
-          mvn clean test jacoco:report || mvn clean test || echo "⚠️ Tests failed but continuing"
+          mvn clean jacoco:prepare-agent package jacoco:report || echo "⚠️ Tests failed but continuing"
         continue-on-error: true
 
       - name: Extract and verify coverage - RESILIENT
@@ -89,7 +92,7 @@ jobs:
             echo "✅ Found jacoco.csv file"
 
             # Calculate coverage with better error handling
-            COVERAGE=$(awk -F',' 'NR>1 {missed+=$4; covered+=$5} END {
+            COVERAGE=$(awk -F',' 'NR>1 {missed+=$8; covered+=$9} END {
               total=missed+covered;
               if(total>0) printf "%.0f", (covered/total)*100; else printf "0"
             }' target/site/jacoco/jacoco.csv)
@@ -254,8 +257,8 @@ jobs:
 
       - name: Build common-lib
         run: |
-          cd common-lib
-          mvn clean install -DskipTests
+          # Run from the root: services also need the parent pom installed
+          mvn clean install -DskipTests -pl common-lib -am
 
       - name: Validate Spring contracts exist
         run: |

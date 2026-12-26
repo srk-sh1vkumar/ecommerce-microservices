@@ -2,7 +2,7 @@ package com.ecommerce.product.contract;
 
 import com.ecommerce.product.controller.ProductController;
 import com.ecommerce.product.entity.Product;
-import com.ecommerce.product.service.ProductService;
+import com.ecommerce.product.service.IProductService;
 import io.restassured.module.mockmvc.RestAssuredMockMvc;
 import org.junit.jupiter.api.BeforeEach;
 import org.mockito.Mockito;
@@ -33,7 +33,7 @@ public abstract class ContractVerifierBase {
     private MockMvc mockMvc;
 
     @MockBean
-    private ProductService productService;
+    private IProductService productService;
 
     @BeforeEach
     public void setup() {

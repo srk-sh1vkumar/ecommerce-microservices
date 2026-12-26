@@ -1,0 +1,65 @@
+server:
+  port: 8088
+
+spring:
+  application:
+    name: inventory-service
+
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/inventory
+      auto-index-creation: true
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 2000ms
+
+  cache:
+    type: redis
+    redis:
+      time-to-live: 3600000  # 1 hour in milliseconds
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    fetch-registry: true
+    register-with-eureka: true
+  instance:
+    hostname: localhost
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+
+# Inventory-specific configuration
+inventory:
+  monitoring:
+    schedule-rate: 7200000  # 2 hours in milliseconds (cron: every 2 hours)
+  thresholds:
+    low-stock-percentage: 20
+    critical-stock-percentage: 10
+  auto-reorder:
+    enabled: true
+    approval-required: true
+  reservation:
+    expiry-minutes: 15
+
+# Actuator Configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+# Logging
+logging:
+  level:
+    com.ecommerce.inventory: DEBUG
+    org.springframework.data.mongodb: INFO
+    org.springframework.cache: INFO

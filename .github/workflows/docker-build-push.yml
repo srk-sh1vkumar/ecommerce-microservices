@@ -78,8 +78,8 @@ jobs:
       - name: Build common-lib
         if: steps.check-secrets.outputs.secrets_available == 'true'
         run: |
-          cd common-lib
-          mvn clean install -DskipTests
+          # Run from the root: services also need the parent pom installed
+          mvn clean install -DskipTests -pl common-lib -am
 
       - name: Build ${{ matrix.service }}
         if: steps.check-secrets.outputs.secrets_available == 'true'

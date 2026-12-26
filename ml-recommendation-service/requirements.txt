@@ -1,0 +1,50 @@
+# Web Framework
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+gunicorn==21.2.0
+pydantic==2.5.3
+pydantic-settings==2.1.0
+
+# ML & Data Science
+tensorflow==2.15.0
+tensorflow-hub==0.15.0
+scikit-learn==1.4.0
+xgboost==2.0.3
+lightgbm==4.3.0
+numpy==1.26.3
+pandas==2.1.4
+
+# Image Processing
+Pillow==10.2.0
+opencv-python-headless==4.9.0.80
+
+# Database & Caching
+motor==3.3.2  # Async MongoDB
+pymongo==4.6.1
+redis==5.0.1
+
+# Utilities
+python-dotenv==1.0.0
+python-multipart==0.0.6
+psutil==5.9.7  # System monitoring
+tqdm==4.66.1  # Progress bars
+requests==2.31.0  # HTTP requests
+
+# Monitoring & Metrics
+prometheus-client==0.19.0
+opentelemetry-api==1.22.0
+opentelemetry-sdk==1.22.0
+opentelemetry-instrumentation-fastapi==0.43b0
+
+# Logging
+structlog==24.1.0
+
+# Job Scheduling
+APScheduler==3.10.4
+
+# Testing (dev dependencies)
+pytest==7.4.4
+pytest-asyncio==0.23.3
+pytest-cov==4.1.0
+httpx==0.26.0  # For TestClient
+locust==2.20.0  # Load testing

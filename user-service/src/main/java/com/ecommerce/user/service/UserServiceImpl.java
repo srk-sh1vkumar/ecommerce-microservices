@@ -26,7 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Refactored User Service using common library utilities.
+ * User Service implementation using common library utilities.
  * Implements user management with improved architecture and reusable components.
  *
  * Improvements:
@@ -42,9 +42,9 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @Transactional
-public class UserServiceRefactored {
+public class UserServiceImpl implements IUserService {
 
-    private static final Logger logger = LoggerFactory.getLogger(UserServiceRefactored.class);
+    private static final Logger logger = LoggerFactory.getLogger(UserServiceImpl.class);
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -57,12 +57,12 @@ public class UserServiceRefactored {
     private String baseUrl;
 
     @Autowired
-    public UserServiceRefactored(UserRepository userRepository,
-                                 PasswordEncoder passwordEncoder,
-                                 JwtUtil jwtUtil,
-                                 UserMapper userMapper,
-                                 MetricsService metricsService,
-                                 NotificationServiceClient notificationServiceClient) {
+    public UserServiceImpl(UserRepository userRepository,
+                           PasswordEncoder passwordEncoder,
+                           JwtUtil jwtUtil,
+                           UserMapper userMapper,
+                           MetricsService metricsService,
+                           NotificationServiceClient notificationServiceClient) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
@@ -71,13 +71,7 @@ public class UserServiceRefactored {
         this.notificationServiceClient = notificationServiceClient;
     }
 
-    /**
-     * Authenticates a user and generates a JWT token.
-     *
-     * @param loginRequest Contains email and password
-     * @return AuthResponse with JWT token and user info
-     * @throws ServiceException if authentication fails
-     */
+    @Override
     @Transactional(readOnly = true)
     public AuthResponse login(@Valid LoginRequest loginRequest) {
         logger.info("Login attempt for email: {}", loginRequest.getEmail());
@@ -118,13 +112,7 @@ public class UserServiceRefactored {
         return new AuthResponse(token, user.getEmail(), user.getFirstName(), user.getLastName());
     }
 
-    /**
-     * Registers a new user in the system.
-     *
-     * @param user User registration data
-     * @return UserResponseDTO without password
-     * @throws ServiceException if validation fails or email exists
-     */
+    @Override
     public UserResponseDTO register(@Valid User user) {
         logger.info("Registration attempt for email: {}", user.getEmail());
 
@@ -196,13 +184,7 @@ public class UserServiceRefactored {
         }
     }
 
-    /**
-     * Retrieves a user by email address.
-     *
-     * @param email User's email
-     * @return UserResponseDTO without password
-     * @throws ServiceException if user not found
-     */
+    @Override
     @Cacheable(value = "userByEmail", key = "#email")
     @Transactional(readOnly = true)
     public UserResponseDTO getUserByEmail(String email) {
@@ -224,14 +206,7 @@ public class UserServiceRefactored {
         return userMapper.toResponseDTO(user);
     }
 
-    /**
-     * Updates user profile information.
-     *
-     * @param userId User ID
-     * @param updateData Updated user data
-     * @return UserResponseDTO without password
-     * @throws ServiceException if user not found or validation fails
-     */
+    @Override
     @CacheEvict(value = {"user", "userByEmail"}, allEntries = true)
     public UserResponseDTO updateUserProfile(String userId, @Valid User updateData) {
         logger.info("Updating profile for user ID: {}", userId);
@@ -280,12 +255,7 @@ public class UserServiceRefactored {
         return userMapper.toResponseDTO(updatedUser);
     }
 
-    /**
-     * Deletes a user account.
-     *
-     * @param userId User ID to delete
-     * @throws ServiceException if user not found
-     */
+    @Override
     @CacheEvict(value = {"user", "userByEmail", "emailExists"}, allEntries = true)
     public void deleteUser(String userId) {
         logger.info("Deleting user with ID: {}", userId);
@@ -303,12 +273,7 @@ public class UserServiceRefactored {
         logger.info("User deleted successfully: {}", userId);
     }
 
-    /**
-     * Checks if a user exists by email.
-     *
-     * @param email User email
-     * @return true if user exists
-     */
+    @Override
     @Cacheable(value = "emailExists", key = "#email")
     @Transactional(readOnly = true)
     public boolean existsByEmail(String email) {
@@ -317,12 +282,7 @@ public class UserServiceRefactored {
         return userRepository.existsByEmail(normalizedEmail);
     }
 
-    /**
-     * Initiates password reset process by sending a reset email.
-     *
-     * @param email User's email address
-     * @throws ServiceException if user not found
-     */
+    @Override
     @Transactional(readOnly = true)
     public void requestPasswordReset(String email) {
         logger.info("Password reset requested for email: {}", email);

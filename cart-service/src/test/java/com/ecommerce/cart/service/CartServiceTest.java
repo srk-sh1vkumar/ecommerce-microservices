@@ -38,7 +38,7 @@ class CartServiceTest {
     private MetricsService metricsService;
 
     @InjectMocks
-    private CartService cartService;
+    private CartServiceImpl cartService;
 
     private AddToCartRequest addToCartRequest;
     private ProductDTO productDTO;

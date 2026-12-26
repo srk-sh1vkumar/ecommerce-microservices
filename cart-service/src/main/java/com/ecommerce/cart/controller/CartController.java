@@ -1,7 +1,7 @@
 package com.ecommerce.cart.controller;
 
 import com.ecommerce.cart.entity.CartItem;
-import com.ecommerce.cart.service.CartService;
+import com.ecommerce.cart.service.ICartService;
 import com.ecommerce.cart.dto.AddToCartRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -27,9 +27,9 @@ import java.util.List;
 @RequestMapping("/api/cart")
 @Tag(name = "Shopping Cart", description = "APIs for managing user shopping carts")
 public class CartController {
-    
+
     @Autowired
-    private CartService cartService;
+    private ICartService cartService;
     
     @Operation(
             summary = "Get Cart Items",

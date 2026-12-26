@@ -38,7 +38,7 @@ class ProductServiceTest {
 
     private CircuitBreakerRegistry circuitBreakerRegistry;
 
-    private ProductService productService;
+    private ProductServiceImpl productService;
 
     private Product testProduct;
     private List<Product> testProducts;
@@ -47,10 +47,10 @@ class ProductServiceTest {
     void setUp() throws Exception {
         // Create circuit breaker registry with default configuration
         circuitBreakerRegistry = CircuitBreakerRegistry.ofDefaults();
-        productService = new ProductService(circuitBreakerRegistry);
+        productService = new ProductServiceImpl(circuitBreakerRegistry);
 
         // Use reflection to inject the mocked repository
-        java.lang.reflect.Field field = ProductService.class.getDeclaredField("productRepository");
+        java.lang.reflect.Field field = ProductServiceImpl.class.getDeclaredField("productRepository");
         field.setAccessible(true);
         field.set(productService, productRepository);
 

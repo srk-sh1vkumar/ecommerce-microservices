@@ -1,7 +1,7 @@
 package com.ecommerce.product.controller;
 
 import com.ecommerce.product.entity.Product;
-import com.ecommerce.product.service.ProductService;
+import com.ecommerce.product.service.IProductService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -18,7 +18,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -29,9 +28,9 @@ import java.util.Optional;
 @RequestMapping("/api/products")
 @Tag(name = "Product Management", description = "APIs for managing products, search, and inventory")
 public class ProductController {
-    
+
     @Autowired
-    private ProductService productService;
+    private IProductService productService;
     
     @Operation(
             summary = "Get All Products",

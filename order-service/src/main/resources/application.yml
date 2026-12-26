@@ -35,6 +35,37 @@ stripe:
     secret-key: ${STRIPE_SECRET_KEY:sk_test_your_test_key_here}
   currency: usd
 
+# Twilio SMS Configuration
+twilio:
+  enabled: ${TWILIO_ENABLED:false}
+  account:
+    sid: ${TWILIO_ACCOUNT_SID:}
+  auth:
+    token: ${TWILIO_AUTH_TOKEN:}
+  phone:
+    number: ${TWILIO_PHONE_NUMBER:}
+
+# Email Configuration
+spring:
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    from: ${MAIL_FROM:noreply@example.com}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+
+# Application Configuration
+app:
+  base-url: ${APP_BASE_URL:http://localhost:80}
+
 ---
 spring:
   config:

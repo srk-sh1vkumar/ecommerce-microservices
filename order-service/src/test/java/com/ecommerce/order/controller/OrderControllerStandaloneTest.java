@@ -3,7 +3,7 @@ package com.ecommerce.order.controller;
 import com.ecommerce.order.dto.CheckoutRequest;
 import com.ecommerce.order.entity.Order;
 import com.ecommerce.order.entity.OrderItem;
-import com.ecommerce.order.service.OrderService;
+import com.ecommerce.order.service.IOrderService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -38,7 +38,7 @@ class OrderControllerStandaloneTest {
     private ObjectMapper objectMapper;
 
     @Mock
-    private OrderService orderService;
+    private IOrderService orderService;
 
     @InjectMocks
     private OrderController orderController;

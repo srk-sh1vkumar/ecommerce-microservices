@@ -6,7 +6,7 @@ import com.ecommerce.user.dto.AuthResponse;
 import com.ecommerce.user.dto.LoginRequest;
 import com.ecommerce.user.dto.UserResponseDTO;
 import com.ecommerce.user.entity.User;
-import com.ecommerce.user.service.UserServiceRefactored;
+import com.ecommerce.user.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -36,10 +36,10 @@ public class UserControllerEnhanced {
 
     private static final Logger logger = LoggerFactory.getLogger(UserControllerEnhanced.class);
 
-    private final UserServiceRefactored userService;
+    private final IUserService userService;
 
     @Autowired
-    public UserControllerEnhanced(UserServiceRefactored userService) {
+    public UserControllerEnhanced(IUserService userService) {
         this.userService = userService;
     }
 
