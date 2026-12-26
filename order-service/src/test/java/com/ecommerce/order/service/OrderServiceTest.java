@@ -4,7 +4,6 @@ import com.ecommerce.common.metrics.MetricsService;
 import com.ecommerce.order.client.CartServiceClient;
 import com.ecommerce.order.client.NotificationServiceClient;
 import com.ecommerce.order.client.ProductServiceClient;
-import com.ecommerce.order.dto.BulkStockUpdateResponse;
 import com.ecommerce.order.dto.CartItemDTO;
 import com.ecommerce.order.dto.CheckoutRequest;
 import com.ecommerce.order.dto.PaymentRequest;
@@ -58,7 +57,7 @@ class OrderServiceTest {
     private PaymentService paymentService;
 
     @InjectMocks
-    private OrderService orderService;
+    private OrderServiceImpl orderService;
 
     private CheckoutRequest checkoutRequest;
     private List<CartItemDTO> cartItems;
@@ -103,12 +102,6 @@ class OrderServiceTest {
         // Arrange
         when(cartServiceClient.getCartItems("test@example.com")).thenReturn(cartItems);
 
-        Map<String, Boolean> stockResults = new HashMap<>();
-        stockResults.put("prod1", true);
-        stockResults.put("prod2", true);
-        BulkStockUpdateResponse stockResponse = new BulkStockUpdateResponse(stockResults, 2, 0);
-        when(productServiceClient.bulkUpdateStock(anyList())).thenReturn(stockResponse);
-
         // Mock payment service
         PaymentResponse paymentResponse = PaymentResponse.builder()
                 .transactionId("pi_test123")
@@ -132,7 +125,11 @@ class OrderServiceTest {
         assertThat(result.getOrderItems()).hasSize(2);
 
         verify(cartServiceClient).getCartItems("test@example.com");
-        verify(productServiceClient).bulkUpdateStock(anyList());
+        verify(productServiceClient).reserveStock(eq("prod1"), argThat(r -> r.getQuantity() == 2 && "order123".equals(r.getOrderId())));
+        verify(productServiceClient).reserveStock(eq("prod2"), argThat(r -> r.getQuantity() == 1 && "order123".equals(r.getOrderId())));
+        verify(productServiceClient).fulfillOrder(eq("prod1"), argThat(r -> r.getQuantity() == 2));
+        verify(productServiceClient).fulfillOrder(eq("prod2"), argThat(r -> r.getQuantity() == 1));
+        verify(productServiceClient, never()).releaseStock(anyString(), any());
         verify(orderRepository, times(2)).save(any(Order.class));
         verify(cartServiceClient).clearCart("test@example.com");
         verify(metricsService).incrementOrdersPlaced();
@@ -151,7 +148,7 @@ class OrderServiceTest {
             .hasMessageContaining("Cart is empty");
 
         verify(cartServiceClient).getCartItems("test@example.com");
-        verify(productServiceClient, never()).bulkUpdateStock(anyList());
+        verify(productServiceClient, never()).reserveStock(anyString(), any());
         verify(orderRepository, never()).save(any(Order.class));
         verify(metricsService, times(2)).incrementOrdersFailed();
     }
@@ -162,11 +159,10 @@ class OrderServiceTest {
         // Arrange
         when(cartServiceClient.getCartItems("test@example.com")).thenReturn(cartItems);
 
-        Map<String, Boolean> stockResults = new HashMap<>();
-        stockResults.put("prod1", true);
-        stockResults.put("prod2", false);  // Failed stock update
-        BulkStockUpdateResponse stockResponse = new BulkStockUpdateResponse(stockResults, 1, 1);
-        when(productServiceClient.bulkUpdateStock(anyList())).thenReturn(stockResponse);
+        when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
+        when(productServiceClient.reserveStock(anyString(), any()))
+            .thenReturn(Collections.emptyMap())
+            .thenThrow(new RuntimeException("Insufficient available stock"));
 
         // Act & Assert
         assertThatThrownBy(() -> orderService.checkout(checkoutRequest))
@@ -174,8 +170,10 @@ class OrderServiceTest {
             .hasMessageContaining("Insufficient stock");
 
         verify(cartServiceClient).getCartItems("test@example.com");
-        verify(productServiceClient).bulkUpdateStock(anyList());
-        verify(orderRepository, never()).save(any(Order.class));
+        verify(productServiceClient, times(2)).reserveStock(anyString(), any());
+        verify(productServiceClient, never()).fulfillOrder(anyString(), any());
+        verify(paymentService, never()).createPaymentIntent(any());
+        verify(cartServiceClient, never()).clearCart(anyString());
         verify(metricsService, times(2)).incrementOrdersFailed();
     }
 
@@ -184,12 +182,6 @@ class OrderServiceTest {
     void checkout_ShouldCalculateCorrectTotal() {
         // Arrange
         when(cartServiceClient.getCartItems("test@example.com")).thenReturn(cartItems);
-
-        Map<String, Boolean> stockResults = new HashMap<>();
-        stockResults.put("prod1", true);
-        stockResults.put("prod2", true);
-        BulkStockUpdateResponse stockResponse = new BulkStockUpdateResponse(stockResults, 2, 0);
-        when(productServiceClient.bulkUpdateStock(anyList())).thenReturn(stockResponse);
 
         // Mock payment service
         PaymentResponse paymentResponse = PaymentResponse.builder()
@@ -288,12 +280,6 @@ class OrderServiceTest {
         // Arrange
         when(cartServiceClient.getCartItems("test@example.com")).thenReturn(cartItems);
 
-        Map<String, Boolean> stockResults = new HashMap<>();
-        stockResults.put("prod1", true);
-        stockResults.put("prod2", true);
-        BulkStockUpdateResponse stockResponse = new BulkStockUpdateResponse(stockResults, 2, 0);
-        when(productServiceClient.bulkUpdateStock(anyList())).thenReturn(stockResponse);
-
         // Mock payment service
         PaymentResponse paymentResponse = PaymentResponse.builder()
                 .transactionId("pi_test123")
@@ -325,12 +311,6 @@ class OrderServiceTest {
     void checkout_OnSuccess_ShouldRecordMetrics() {
         // Arrange
         when(cartServiceClient.getCartItems("test@example.com")).thenReturn(cartItems);
-
-        Map<String, Boolean> stockResults = new HashMap<>();
-        stockResults.put("prod1", true);
-        stockResults.put("prod2", true);
-        BulkStockUpdateResponse stockResponse = new BulkStockUpdateResponse(stockResults, 2, 0);
-        when(productServiceClient.bulkUpdateStock(anyList())).thenReturn(stockResponse);
 
         // Mock payment service
         PaymentResponse paymentResponse = PaymentResponse.builder()

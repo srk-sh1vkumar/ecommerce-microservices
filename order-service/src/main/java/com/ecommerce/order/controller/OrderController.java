@@ -1,7 +1,7 @@
 package com.ecommerce.order.controller;
 
 import com.ecommerce.order.entity.Order;
-import com.ecommerce.order.service.OrderService;
+import com.ecommerce.order.service.IOrderService;
 import com.ecommerce.order.dto.CheckoutRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -27,9 +27,9 @@ import java.util.List;
 @RequestMapping("/api/orders")
 @Tag(name = "Order Management", description = "APIs for order processing, checkout, and order history")
 public class OrderController {
-    
+
     @Autowired
-    private OrderService orderService;
+    private IOrderService orderService;
     
     @Operation(
             summary = "Checkout Cart",
@@ -96,5 +96,22 @@ public class OrderController {
         } catch (Exception e) {
             return ResponseEntity.notFound().build();
         }
+    }
+
+    @Operation(
+            summary = "Verify Purchase",
+            description = "Checks if a user has purchased a specific product (used for verified purchase reviews)."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Verification result (true/false)")
+    })
+    @GetMapping("/verify-purchase")
+    public ResponseEntity<Boolean> verifyPurchase(
+            @Parameter(description = "User email", required = true)
+            @RequestParam String userEmail,
+            @Parameter(description = "Product ID", required = true)
+            @RequestParam String productId) {
+        boolean hasPurchased = orderService.verifyPurchase(userEmail, productId);
+        return ResponseEntity.ok(hasPurchased);
     }
 }

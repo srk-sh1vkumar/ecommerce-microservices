@@ -24,12 +24,13 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 @Service
-public class OrderService {
+public class OrderServiceImpl implements IOrderService {
 
-    private static final Logger logger = LoggerFactory.getLogger(OrderService.class);
+    private static final Logger logger = LoggerFactory.getLogger(OrderServiceImpl.class);
 
     @Autowired
     private OrderRepository orderRepository;
@@ -48,7 +49,8 @@ public class OrderService {
 
     @Autowired
     private PaymentService paymentService;
-    
+
+    @Override
     @CacheEvict(value = {"userOrders", "ordersByStatus"}, allEntries = true)
     @Transactional
     public Order checkout(CheckoutRequest request) {
@@ -62,37 +64,34 @@ public class OrderService {
                 throw new RuntimeException("Cart is empty");
             }
 
-        // Bulk update stock - reduces N+1 query problem
-        List<com.ecommerce.order.dto.StockUpdateRequest> stockUpdates = cartItems.stream()
-                .map(item -> new com.ecommerce.order.dto.StockUpdateRequest(item.getProductId(), item.getQuantity()))
-                .collect(java.util.stream.Collectors.toList());
-
-        com.ecommerce.order.dto.BulkStockUpdateResponse response = productServiceClient.bulkUpdateStock(stockUpdates);
-
-        if (!response.allSuccessful()) {
-            // Find which products failed
-            List<String> failedProducts = response.getResults().entrySet().stream()
-                    .filter(entry -> !entry.getValue())
-                    .map(entry -> {
-                        CartItemDTO item = cartItems.stream()
-                                .filter(ci -> ci.getProductId().equals(entry.getKey()))
-                                .findFirst()
-                                .orElse(null);
-                        return item != null ? item.getProductName() : entry.getKey();
-                    })
-                    .collect(java.util.stream.Collectors.toList());
-
-            metricsService.incrementOrdersFailed();
-            throw new RuntimeException("Insufficient stock for products: " + String.join(", ", failedProducts));
-        }
-
         BigDecimal totalAmount = cartItems.stream()
                 .map(item -> item.getProductPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        // Create order
+        // Create order BEFORE reserving stock (need order ID)
         Order order = new Order(request.getUserEmail(), totalAmount, request.getShippingAddress());
         order = orderRepository.save(order);
+
+        // Reserve stock for each product (new inventory management approach)
+        try {
+            for (CartItemDTO item : cartItems) {
+                ProductServiceClient.ReservationRequest reservationRequest =
+                        new ProductServiceClient.ReservationRequest(item.getQuantity(), order.getId());
+
+                productServiceClient.reserveStock(item.getProductId(), reservationRequest);
+
+                logger.info("Reserved {} units of product {} for order {}",
+                        item.getQuantity(), item.getProductId(), order.getId());
+            }
+        } catch (Exception e) {
+            logger.error("Failed to reserve stock for order: {}. Error: {}", order.getId(), e.getMessage());
+
+            // Release any successfully reserved stock
+            releaseReservedStock(cartItems, order.getId());
+
+            metricsService.incrementOrdersFailed();
+            throw new RuntimeException("Insufficient stock: " + e.getMessage());
+        }
 
         // Build order items
         List<OrderItem> orderItems = new ArrayList<>();
@@ -132,12 +131,15 @@ public class OrderService {
             logger.info("Payment successful for order: {}. Transaction ID: {}",
                        order.getId(), paymentResponse.getTransactionId());
 
+            // Fulfill order - reduce actual stock and reserved quantity
+            fulfillOrderStock(cartItems, order.getId());
+
         } catch (Exception e) {
             logger.error("Payment processing failed for order: {}. Error: {}",
                         order.getId(), e.getMessage());
 
-            // Rollback stock updates
-            rollbackStockUpdates(stockUpdates);
+            // Release reserved stock (payment failed)
+            releaseReservedStock(cartItems, order.getId());
 
             metricsService.incrementOrdersFailed();
             throw new RuntimeException("Payment failed: " + e.getMessage(), e);
@@ -200,12 +202,14 @@ public class OrderService {
                         order.getId(), e.getMessage());
         }
     }
-    
+
+    @Override
     @Cacheable(value = "userOrders", key = "#userEmail")
     public List<Order> getOrderHistory(String userEmail) {
         return orderRepository.findByUserEmailOrderByOrderDateDesc(userEmail);
     }
-    
+
+    @Override
     @Cacheable(value = "order", key = "#orderId")
     public Order getOrderById(String orderId) {
         return orderRepository.findById(orderId)
@@ -213,40 +217,67 @@ public class OrderService {
     }
 
     /**
-     * Rolls back stock updates when payment fails.
-     * Restores product stock quantities to their original state.
+     * Release reserved stock for all products in the cart.
+     * Called when order creation or payment fails.
      *
-     * @param stockUpdates List of stock updates to rollback
+     * @param cartItems List of cart items
+     * @param orderId Order ID
      */
-    private void rollbackStockUpdates(List<com.ecommerce.order.dto.StockUpdateRequest> stockUpdates) {
-        logger.warn("Rolling back stock updates for {} products", stockUpdates.size());
+    private void releaseReservedStock(List<CartItemDTO> cartItems, String orderId) {
+        logger.warn("Releasing reserved stock for order: {}", orderId);
 
-        try {
-            // Create reverse stock updates (add back the quantities)
-            List<com.ecommerce.order.dto.StockUpdateRequest> reverseUpdates = stockUpdates.stream()
-                .map(update -> new com.ecommerce.order.dto.StockUpdateRequest(
-                    update.getProductId(),
-                    -update.getQuantity()  // Negative to add back
-                ))
-                .collect(java.util.stream.Collectors.toList());
+        for (CartItemDTO item : cartItems) {
+            try {
+                ProductServiceClient.ReservationRequest releaseRequest =
+                        new ProductServiceClient.ReservationRequest(item.getQuantity(), orderId);
 
-            // Note: This requires a new endpoint in ProductService to add stock
-            // For now, we'll log the rollback attempt
-            logger.info("Stock rollback logged for {} products. Manual intervention may be required.",
-                       reverseUpdates.size());
+                productServiceClient.releaseStock(item.getProductId(), releaseRequest);
 
-        } catch (Exception e) {
-            logger.error("Failed to rollback stock updates: {}", e.getMessage());
-            // In production, this would trigger an alert for manual intervention
+                logger.info("Released {} units of product {} for order {}",
+                        item.getQuantity(), item.getProductId(), orderId);
+            } catch (Exception e) {
+                logger.error("Failed to release stock for product: {}. Error: {}",
+                        item.getProductId(), e.getMessage());
+                // Continue releasing other products even if one fails
+            }
         }
     }
 
     /**
-     * Refunds a payment for a cancelled order.
+     * Fulfill order by reducing actual stock and reserved quantities.
+     * Called after successful payment.
      *
-     * @param orderId Order ID to refund
-     * @return Refund ID if successful
+     * @param cartItems List of cart items
+     * @param orderId Order ID
      */
+    private void fulfillOrderStock(List<CartItemDTO> cartItems, String orderId) {
+        logger.info("Fulfilling stock for order: {}", orderId);
+
+        for (CartItemDTO item : cartItems) {
+            try {
+                ProductServiceClient.ReservationRequest fulfillRequest =
+                        new ProductServiceClient.ReservationRequest(item.getQuantity(), orderId);
+
+                Map<String, Object> result = productServiceClient.fulfillOrder(item.getProductId(), fulfillRequest);
+
+                logger.info("Fulfilled {} units of product {} for order {}. Is low stock: {}",
+                        item.getQuantity(), item.getProductId(), orderId, result.get("isLowStock"));
+
+                // Log warning if product is now low stock
+                if (Boolean.TRUE.equals(result.get("isLowStock"))) {
+                    logger.warn("Product {} is now low stock after fulfilling order {}",
+                            item.getProductId(), orderId);
+                }
+            } catch (Exception e) {
+                logger.error("Failed to fulfill stock for product: {}. Error: {}",
+                        item.getProductId(), e.getMessage());
+                // This is critical - we should alert operations team
+                // In production, trigger alert for manual intervention
+            }
+        }
+    }
+
+    @Override
     public String refundOrder(String orderId) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new RuntimeException("Order not found"));
@@ -263,5 +294,24 @@ public class OrderService {
             logger.error("Refund failed for order: {}. Error: {}", orderId, e.getMessage());
             throw new RuntimeException("Refund processing failed", e);
         }
+    }
+
+    @Override
+    public boolean verifyPurchase(String userEmail, String productId) {
+        List<Order> userOrders = orderRepository.findByUserEmailOrderByOrderDateDesc(userEmail);
+
+        for (Order order : userOrders) {
+            if (order.getOrderItems() != null) {
+                for (OrderItem item : order.getOrderItems()) {
+                    if (productId.equals(item.getProductId())) {
+                        logger.info("Verified purchase: User {} bought product {}", userEmail, productId);
+                        return true;
+                    }
+                }
+            }
+        }
+
+        logger.info("No purchase verified: User {} has not bought product {}", userEmail, productId);
+        return false;
     }
 }
