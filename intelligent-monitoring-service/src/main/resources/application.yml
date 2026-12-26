@@ -16,7 +16,7 @@ spring:
   security:
     user:
       name: admin
-      password: admin123
+      password: ${MONITORING_ADMIN_PASSWORD}
 
 # Eureka Configuration
 eureka:

@@ -96,7 +96,7 @@ This document provides a comprehensive guide for building a production-ready e-c
 
 4. **Grafana** (Port 3000)
    - Visualization dashboards
-   - Credentials: admin/admin123
+   - Credentials: admin / `GRAFANA_ADMIN_PASSWORD` from `.env`
    - Pre-configured datasources (Prometheus, Tempo)
    - Service health dashboards
    - Business metrics dashboards
@@ -538,7 +538,7 @@ spring:
   security:
     user:
       name: admin
-      password: admin123
+      password: ${MONITORING_ADMIN_PASSWORD}
 
 management:
   security:
@@ -704,11 +704,11 @@ Navigate to: http://localhost:9090/targets
 Expected: All service endpoints UP
 
 ### Grafana
-Navigate to: http://localhost:3000 (admin/admin123)
+Navigate to: http://localhost:3000 (admin / `GRAFANA_ADMIN_PASSWORD` from `.env`)
 Expected: Datasources connected, dashboards rendering
 
 ### Monitoring UI
-Navigate to: http://localhost:8090 (admin/admin123)
+Navigate to: http://localhost:8090 (admin / `MONITORING_ADMIN_PASSWORD` from `.env`)
 Expected: Landing page with all endpoints listed
 
 ### Redis Connectivity
