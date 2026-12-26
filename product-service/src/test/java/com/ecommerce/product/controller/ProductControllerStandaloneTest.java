@@ -1,7 +1,7 @@
 package com.ecommerce.product.controller;
 
 import com.ecommerce.product.entity.Product;
-import com.ecommerce.product.service.ProductService;
+import com.ecommerce.product.service.IProductService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -39,7 +39,7 @@ class ProductControllerStandaloneTest {
     private ObjectMapper objectMapper;
 
     @Mock
-    private ProductService productService;
+    private IProductService productService;
 
     @InjectMocks
     private ProductController productController;
@@ -257,5 +257,37 @@ class ProductControllerStandaloneTest {
             .andExpect(jsonPath("$.failureCount").value(0));
 
         verify(productService).bulkUpdateStock(anyList());
+    }
+
+    @Test
+    @DisplayName("Get Available Products - Should return 200 with available products only")
+    void getAvailableProducts_ShouldReturn200() throws Exception {
+        // Arrange - Create products with stock
+        Product availableProduct1 = new Product();
+        availableProduct1.setId("prod1");
+        availableProduct1.setName("Available Product 1");
+        availableProduct1.setStockQuantity(10);
+
+        Product availableProduct2 = new Product();
+        availableProduct2.setId("prod2");
+        availableProduct2.setName("Available Product 2");
+        availableProduct2.setStockQuantity(5);
+
+        List<Product> availableProducts = Arrays.asList(availableProduct1, availableProduct2);
+        Page<Product> availablePage = new PageImpl<>(availableProducts, PageRequest.of(0, 20), availableProducts.size());
+
+        when(productService.getAvailableProductsPaged(any())).thenReturn(availablePage);
+
+        // Act & Assert
+        mockMvc.perform(get("/api/products/available")
+                .param("page", "0")
+                .param("size", "20"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content").isArray())
+            .andExpect(jsonPath("$.content.length()").value(2))
+            .andExpect(jsonPath("$.content[0].stockQuantity").value(10))
+            .andExpect(jsonPath("$.content[1].stockQuantity").value(5));
+
+        verify(productService).getAvailableProductsPaged(any());
     }
 }

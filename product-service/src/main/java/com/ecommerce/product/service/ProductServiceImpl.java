@@ -16,24 +16,26 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
 @Service
-public class ProductService {
+public class ProductServiceImpl implements IProductService {
 
-    private static final Logger logger = LoggerFactory.getLogger(ProductService.class);
+    private static final Logger logger = LoggerFactory.getLogger(ProductServiceImpl.class);
 
     @Autowired
     private ProductRepository productRepository;
 
+    @Autowired(required = false)
+    private ProductIndexingService indexingService;
+
     private final CircuitBreaker databaseCircuitBreaker;
     private final Retry databaseRetry;
 
-    public ProductService(CircuitBreakerRegistry circuitBreakerRegistry) {
+    public ProductServiceImpl(CircuitBreakerRegistry circuitBreakerRegistry) {
         this.databaseCircuitBreaker = circuitBreakerRegistry.circuitBreaker("database");
 
         RetryConfig retryConfig = RetryConfig.custom()
@@ -43,7 +45,8 @@ public class ProductService {
                 .build();
         this.databaseRetry = Retry.of("database", retryConfig);
     }
-    
+
+    @Override
     @Cacheable(value = "products", key = "#pageable.pageNumber + '-' + #pageable.pageSize")
     public Page<Product> getAllProducts(Pageable pageable) {
         Supplier<Page<Product>> productSupplier = () -> {
@@ -55,6 +58,7 @@ public class ProductService {
         return executeWithCircuitBreakerAndRetry(productSupplier, "getAllProducts");
     }
 
+    @Override
     @Cacheable(value = "product", key = "#id")
     public Optional<Product> getProductById(String id) {
         Supplier<Optional<Product>> productSupplier = () -> {
@@ -64,53 +68,94 @@ public class ProductService {
 
         return executeWithCircuitBreakerAndRetry(productSupplier, "getProductById");
     }
-    
+
+    @Override
     public List<Product> getProductsByCategory(String category) {
         return productRepository.findByCategory(category);
     }
-    
+
+    @Override
     public Page<Product> getProductsByCategoryPaged(String category, Pageable pageable) {
         return productRepository.findByCategory(category, pageable);
     }
-    
+
+    @Override
     public List<Product> searchProducts(String name) {
         return productRepository.findByNameContainingIgnoreCase(name);
     }
 
+    @Override
     public Page<Product> searchProductsPaged(String name, Pageable pageable) {
         return productRepository.findByNameContainingIgnoreCase(name, pageable);
     }
 
+    @Override
     public List<Product> getAvailableProducts() {
         return productRepository.findByStockQuantityGreaterThan(0);
     }
 
+    @Override
     public Page<Product> getAvailableProductsPaged(Pageable pageable) {
         return productRepository.findByStockQuantityGreaterThan(0, pageable);
     }
-    
+
+    @Override
     public Product createProduct(Product product) {
-        return productRepository.save(product);
+        Product saved = productRepository.save(product);
+
+        // Index in Elasticsearch
+        if (indexingService != null) {
+            try {
+                indexingService.indexProduct(saved);
+            } catch (Exception e) {
+                logger.warn("Failed to index product in Elasticsearch: {}", saved.getId(), e);
+            }
+        }
+
+        return saved;
     }
-    
+
+    @Override
     public Product updateProduct(String id, Product productDetails) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Product not found"));
-        
+
         product.setName(productDetails.getName());
         product.setDescription(productDetails.getDescription());
         product.setPrice(productDetails.getPrice());
         product.setCategory(productDetails.getCategory());
         product.setStockQuantity(productDetails.getStockQuantity());
         product.setImageUrl(productDetails.getImageUrl());
-        
-        return productRepository.save(product);
+
+        Product updated = productRepository.save(product);
+
+        // Update in Elasticsearch
+        if (indexingService != null) {
+            try {
+                indexingService.updateIndex(updated);
+            } catch (Exception e) {
+                logger.warn("Failed to update product in Elasticsearch: {}", updated.getId(), e);
+            }
+        }
+
+        return updated;
     }
-    
+
+    @Override
     public void deleteProduct(String id) {
         productRepository.deleteById(id);
+
+        // Delete from Elasticsearch
+        if (indexingService != null) {
+            try {
+                indexingService.deleteFromIndex(id);
+            } catch (Exception e) {
+                logger.warn("Failed to delete product from Elasticsearch: {}", id, e);
+            }
+        }
     }
-    
+
+    @Override
     @CacheEvict(value = "product", key = "#productId")
     public boolean updateStock(String productId, Integer quantity) {
         Supplier<Boolean> updateSupplier = () -> {
@@ -130,13 +175,7 @@ public class ProductService {
         return executeWithCircuitBreakerAndRetry(updateSupplier, "updateStock");
     }
 
-    /**
-     * Bulk update stock for multiple products.
-     * Reduces N+1 query problem by processing all updates in a single operation.
-     *
-     * @param updates List of stock update requests
-     * @return Map of productId to success/failure
-     */
+    @Override
     public java.util.Map<String, Boolean> bulkUpdateStock(java.util.List<com.ecommerce.product.dto.StockUpdateRequest> updates) {
         logger.info("Bulk updating stock for {} products", updates.size());
         java.util.Map<String, Boolean> results = new java.util.HashMap<>();

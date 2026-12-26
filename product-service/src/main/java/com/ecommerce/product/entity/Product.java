@@ -51,8 +51,32 @@ public class Product {
 
     @Indexed
     private LocalDateTime createdAt = LocalDateTime.now();
-    
-    public Product() {}
+
+    // Review aggregation fields
+    private Double averageRating = 0.0;
+
+    private Integer reviewCount = 0;
+
+    // Brand field for filtering
+    @TextIndexed
+    private String brand;
+
+    // Inventory Management fields
+    private String vendorId; // Reference to Vendor
+
+    private Integer reorderPoint; // Minimum stock level before reordering
+
+    private Integer reorderQuantity; // Quantity to order when restocking
+
+    private Integer reservedQuantity; // Stock reserved for pending orders
+
+    private LocalDateTime lastRestockedAt;
+
+    public Product() {
+        this.reservedQuantity = 0;
+        this.reorderPoint = 10; // Default reorder point
+        this.reorderQuantity = 50; // Default reorder quantity
+    }
     
     public Product(String name, String description, BigDecimal price, String category, Integer stockQuantity, String imageUrl) {
         this.name = name;
@@ -86,4 +110,49 @@ public class Product {
     
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public Double getAverageRating() { return averageRating; }
+    public void setAverageRating(Double averageRating) { this.averageRating = averageRating; }
+
+    public Integer getReviewCount() { return reviewCount; }
+    public void setReviewCount(Integer reviewCount) { this.reviewCount = reviewCount; }
+
+    public String getBrand() { return brand; }
+    public void setBrand(String brand) { this.brand = brand; }
+
+    public String getVendorId() { return vendorId; }
+    public void setVendorId(String vendorId) { this.vendorId = vendorId; }
+
+    public Integer getReorderPoint() { return reorderPoint; }
+    public void setReorderPoint(Integer reorderPoint) { this.reorderPoint = reorderPoint; }
+
+    public Integer getReorderQuantity() { return reorderQuantity; }
+    public void setReorderQuantity(Integer reorderQuantity) { this.reorderQuantity = reorderQuantity; }
+
+    public Integer getReservedQuantity() { return reservedQuantity; }
+    public void setReservedQuantity(Integer reservedQuantity) { this.reservedQuantity = reservedQuantity; }
+
+    public LocalDateTime getLastRestockedAt() { return lastRestockedAt; }
+    public void setLastRestockedAt(LocalDateTime lastRestockedAt) { this.lastRestockedAt = lastRestockedAt; }
+
+    /**
+     * Get available stock (total stock minus reserved).
+     */
+    public Integer getAvailableQuantity() {
+        return stockQuantity - (reservedQuantity != null ? reservedQuantity : 0);
+    }
+
+    /**
+     * Check if stock is low (at or below reorder point).
+     */
+    public boolean isLowStock() {
+        return stockQuantity != null && reorderPoint != null && stockQuantity <= reorderPoint;
+    }
+
+    /**
+     * Check if product is out of stock.
+     */
+    public boolean isOutOfStock() {
+        return stockQuantity == null || stockQuantity == 0;
+    }
 }

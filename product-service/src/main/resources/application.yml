@@ -7,6 +7,8 @@ spring:
   data:
     mongodb:
       uri: mongodb://localhost:27017/ecommerce
+  elasticsearch:
+    uris: http://localhost:9200
 
 eureka:
   client:
@@ -35,6 +37,8 @@ spring:
     redis:
       host: ${SPRING_DATA_REDIS_HOST:redis}
       port: ${SPRING_DATA_REDIS_PORT:6379}
+  elasticsearch:
+    uris: ${SPRING_ELASTICSEARCH_URIS:http://elasticsearch:9200}
 
 eureka:
   client:
