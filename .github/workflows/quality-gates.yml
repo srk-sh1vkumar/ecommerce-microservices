@@ -89,7 +89,7 @@ jobs:
             echo "✅ Found jacoco.csv file"
 
             # Calculate coverage with better error handling
-            COVERAGE=$(awk -F',' 'NR>1 {missed+=$4; covered+=$5} END {
+            COVERAGE=$(awk -F',' 'NR>1 {missed+=$8; covered+=$9} END {
               total=missed+covered;
               if(total>0) printf "%.0f", (covered/total)*100; else printf "0"
             }' target/site/jacoco/jacoco.csv)
