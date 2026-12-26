@@ -3,6 +3,7 @@ package com.ecommerce.order.service;
 import com.ecommerce.common.metrics.MetricsService;
 import com.ecommerce.order.entity.Order;
 import com.ecommerce.order.entity.OrderItem;
+import com.ecommerce.order.entity.OrderStatus;
 import com.ecommerce.order.repository.OrderRepository;
 import com.ecommerce.order.dto.CartItemDTO;
 import com.ecommerce.order.dto.CheckoutRequest;
@@ -73,12 +74,14 @@ public class OrderServiceImpl implements IOrderService {
         order = orderRepository.save(order);
 
         // Reserve stock for each product (new inventory management approach)
+        List<CartItemDTO> reservedItems = new ArrayList<>();
         try {
             for (CartItemDTO item : cartItems) {
                 ProductServiceClient.ReservationRequest reservationRequest =
                         new ProductServiceClient.ReservationRequest(item.getQuantity(), order.getId());
 
                 productServiceClient.reserveStock(item.getProductId(), reservationRequest);
+                reservedItems.add(item);
 
                 logger.info("Reserved {} units of product {} for order {}",
                         item.getQuantity(), item.getProductId(), order.getId());
@@ -86,8 +89,9 @@ public class OrderServiceImpl implements IOrderService {
         } catch (Exception e) {
             logger.error("Failed to reserve stock for order: {}. Error: {}", order.getId(), e.getMessage());
 
-            // Release any successfully reserved stock
-            releaseReservedStock(cartItems, order.getId());
+            // Release only what was reserved; the rest may belong to other orders
+            releaseReservedStock(reservedItems, order.getId());
+            cancelOrder(order);
 
             metricsService.incrementOrdersFailed();
             throw new RuntimeException("Insufficient stock: " + e.getMessage());
@@ -139,7 +143,8 @@ public class OrderServiceImpl implements IOrderService {
                         order.getId(), e.getMessage());
 
             // Release reserved stock (payment failed)
-            releaseReservedStock(cartItems, order.getId());
+            releaseReservedStock(reservedItems, order.getId());
+            cancelOrder(order);
 
             metricsService.incrementOrdersFailed();
             throw new RuntimeException("Payment failed: " + e.getMessage(), e);
@@ -217,10 +222,23 @@ public class OrderServiceImpl implements IOrderService {
     }
 
     /**
-     * Release reserved stock for all products in the cart.
+     * Mark an order as cancelled after a failed checkout.
+     * A failure here is logged so that it does not hide the original error.
+     */
+    private void cancelOrder(Order order) {
+        try {
+            order.setStatus(OrderStatus.CANCELLED);
+            orderRepository.save(order);
+        } catch (Exception e) {
+            logger.error("Failed to cancel order: {}. Error: {}", order.getId(), e.getMessage());
+        }
+    }
+
+    /**
+     * Release stock reserved for an order.
      * Called when order creation or payment fails.
      *
-     * @param cartItems List of cart items
+     * @param cartItems Items whose stock was reserved
      * @param orderId Order ID
      */
     private void releaseReservedStock(List<CartItemDTO> cartItems, String orderId) {

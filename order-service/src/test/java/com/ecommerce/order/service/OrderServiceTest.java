@@ -10,6 +10,7 @@ import com.ecommerce.order.dto.PaymentRequest;
 import com.ecommerce.order.dto.PaymentResponse;
 import com.ecommerce.order.entity.Order;
 import com.ecommerce.order.entity.OrderItem;
+import com.ecommerce.order.entity.OrderStatus;
 import com.ecommerce.order.repository.OrderRepository;
 import com.ecommerce.order.service.PaymentService;
 import org.junit.jupiter.api.BeforeEach;
@@ -175,6 +176,55 @@ class OrderServiceTest {
         verify(paymentService, never()).createPaymentIntent(any());
         verify(cartServiceClient, never()).clearCart(anyString());
         verify(metricsService, times(2)).incrementOrdersFailed();
+    }
+
+    @Test
+    @DisplayName("Checkout - Should release only the stock it reserved")
+    void checkout_WhenReservationFails_ShouldReleaseOnlyReservedItems() {
+        when(cartServiceClient.getCartItems("test@example.com")).thenReturn(cartItems);
+        when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
+        when(productServiceClient.reserveStock(anyString(), any()))
+            .thenReturn(Collections.emptyMap())
+            .thenThrow(new RuntimeException("Insufficient available stock"));
+
+        assertThatThrownBy(() -> orderService.checkout(checkoutRequest))
+            .hasMessageContaining("Insufficient stock");
+
+        verify(productServiceClient).releaseStock(eq("prod1"), argThat(r -> r.getQuantity() == 2));
+        verify(productServiceClient, never()).releaseStock(eq("prod2"), any());
+    }
+
+    @Test
+    @DisplayName("Checkout - Should cancel the order when stock cannot be reserved")
+    void checkout_WhenReservationFails_ShouldCancelOrder() {
+        when(cartServiceClient.getCartItems("test@example.com")).thenReturn(cartItems);
+        when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
+        when(productServiceClient.reserveStock(anyString(), any()))
+            .thenThrow(new RuntimeException("Insufficient available stock"));
+
+        assertThatThrownBy(() -> orderService.checkout(checkoutRequest))
+            .hasMessageContaining("Insufficient stock");
+
+        assertThat(savedOrder.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        verify(orderRepository).save(savedOrder);
+    }
+
+    @Test
+    @DisplayName("Checkout - Should release all stock and cancel the order when payment fails")
+    void checkout_WhenPaymentFails_ShouldReleaseStockAndCancelOrder() {
+        when(cartServiceClient.getCartItems("test@example.com")).thenReturn(cartItems);
+        when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
+        when(paymentService.createPaymentIntent(any(PaymentRequest.class)))
+            .thenThrow(new RuntimeException("Card declined"));
+
+        assertThatThrownBy(() -> orderService.checkout(checkoutRequest))
+            .hasMessageContaining("Payment failed");
+
+        verify(productServiceClient).releaseStock(eq("prod1"), any());
+        verify(productServiceClient).releaseStock(eq("prod2"), any());
+        assertThat(savedOrder.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        verify(orderRepository).save(savedOrder);
+        verify(cartServiceClient, never()).clearCart(anyString());
     }
 
     @Test
