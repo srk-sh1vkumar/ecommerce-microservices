@@ -228,6 +228,35 @@ class OrderServiceTest {
     }
 
     @Test
+    @DisplayName("Checkout - Should keep the paid order when the cart cannot be cleared")
+    void checkout_WhenClearingCartFails_ShouldStillReturnPaidOrder() {
+        when(cartServiceClient.getCartItems("test@example.com")).thenReturn(cartItems);
+        when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
+        when(paymentService.createPaymentIntent(any(PaymentRequest.class)))
+            .thenReturn(PaymentResponse.builder()
+                .transactionId("pi_test123")
+                .status("succeeded")
+                .amount(new BigDecimal("130.00"))
+                .success(true)
+                .build());
+        doThrow(new RuntimeException("Cart service unavailable"))
+            .when(cartServiceClient).clearCart("test@example.com");
+
+        Order result = orderService.checkout(checkoutRequest);
+
+        assertThat(result.getPaymentIntentId()).isEqualTo("pi_test123");
+        assertThat(result.getPaymentStatus()).isEqualTo("succeeded");
+        assertThat(result.getStatus()).isNotEqualTo(OrderStatus.CANCELLED);
+        // The payment details must be saved before anything else can fail
+        var inOrder = inOrder(orderRepository, cartServiceClient);
+        inOrder.verify(orderRepository).save(savedOrder);
+        inOrder.verify(cartServiceClient).clearCart("test@example.com");
+        verify(productServiceClient, never()).releaseStock(anyString(), any());
+        verify(metricsService).incrementOrdersPlaced();
+        verify(metricsService, never()).incrementOrdersFailed();
+    }
+
+    @Test
     @DisplayName("Checkout - Should calculate total amount correctly")
     void checkout_ShouldCalculateCorrectTotal() {
         // Arrange

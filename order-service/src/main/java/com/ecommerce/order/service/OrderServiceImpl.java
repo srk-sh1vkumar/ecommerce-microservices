@@ -150,10 +150,16 @@ public class OrderServiceImpl implements IOrderService {
             throw new RuntimeException("Payment failed: " + e.getMessage(), e);
         }
 
-        // Clear cart only after successful payment
-        cartServiceClient.clearCart(request.getUserEmail());
-
+        // Save the payment details before calling another service that could fail
         Order savedOrder = orderRepository.save(order);
+
+        // The customer has paid, so a cart failure must not fail the checkout
+        try {
+            cartServiceClient.clearCart(request.getUserEmail());
+        } catch (Exception e) {
+            logger.error("Failed to clear cart after order: {}. Error: {}",
+                        savedOrder.getId(), e.getMessage());
+        }
 
         // Record successful checkout
         metricsService.incrementOrdersPlaced();
