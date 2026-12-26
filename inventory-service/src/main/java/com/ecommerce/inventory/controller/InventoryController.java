@@ -152,9 +152,9 @@ public class InventoryController {
      * Trigger manual reorder
      */
     @PostMapping("/reorder/{productId}")
-    public ResponseEntity<String> triggerReorder(@PathVariable String productId) {
-        // This endpoint would need InventoryItem to be fetched first
-        return ResponseEntity.ok("Reorder triggered for product: " + productId);
+    public ResponseEntity<PurchaseOrder> triggerReorder(@PathVariable String productId) {
+        PurchaseOrder po = reorderService.reorderProduct(productId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(po);
     }
 
     /**

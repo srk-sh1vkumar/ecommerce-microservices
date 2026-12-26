@@ -59,7 +59,7 @@ public class InventoryService {
         item = inventoryRepository.save(item);
 
         // Log the movement
-        logMovement(item, MovementType.RESERVATION, request.getQuantity(),
+        logMovement(item, MovementType.RESERVATION, request.getQuantity(), 0,
                     "Reserved for order: " + request.getOrderId(), request.getUserId());
 
         log.info("Reserved {} units of product {} for order {}",
@@ -84,7 +84,7 @@ public class InventoryService {
         item.setReservedQuantity(item.getReservedQuantity() - quantity);
         item = inventoryRepository.save(item);
 
-        logMovement(item, MovementType.RELEASE, quantity, reason, "SYSTEM");
+        logMovement(item, MovementType.RELEASE, quantity, 0, reason, "SYSTEM");
 
         log.info("Released {} units of product {}", quantity, productId);
 
@@ -110,12 +110,32 @@ public class InventoryService {
         item = inventoryRepository.save(item);
 
         MovementType movementType = request.getQuantity() > 0 ? MovementType.RESTOCK : MovementType.ADJUSTMENT;
-        logMovement(item, movementType, request.getQuantity(), request.getReason(), request.getUserId());
+        logMovement(item, movementType, request.getQuantity(), request.getQuantity(), request.getReason(), request.getUserId());
 
         log.info("Adjusted stock for product {}: {} -> {} ({})",
                  request.getProductId(), previousStock, item.getQuantity(), request.getReason());
 
         return InventoryResponse.fromEntity(item);
+    }
+
+    /**
+     * Add stock delivered by a purchase order
+     */
+    @Transactional
+    @CacheEvict(value = "inventory", key = "#productId")
+    public void receiveStock(String productId, int quantity, String purchaseOrderId) {
+        InventoryItem item = inventoryRepository.findByProductId(productId)
+            .orElseGet(() -> createNewInventoryItem(productId));
+
+        int previousStock = item.getQuantity();
+        item.setQuantity(previousStock + quantity);
+        item.setLastRestockDate(LocalDateTime.now());
+        inventoryRepository.save(item);
+
+        movementRepository.save(InventoryMovement.forRestock(
+            productId, quantity, previousStock, purchaseOrderId, "SYSTEM"));
+
+        log.info("Received {} units of product {} from purchase order {}", quantity, productId, purchaseOrderId);
     }
 
     /**
@@ -136,7 +156,7 @@ public class InventoryService {
         }
 
         inventoryRepository.save(item);
-        logMovement(item, MovementType.SALE, -quantity, "Sale", "SYSTEM");
+        logMovement(item, MovementType.SALE, -quantity, -quantity, "Sale", "SYSTEM");
 
         log.info("Reduced stock for product {}: -{} units", productId, quantity);
     }
@@ -177,13 +197,16 @@ public class InventoryService {
         return item;
     }
 
+    /**
+     * @param stockChange change to the stock level; zero when stock is only reserved or released
+     */
     private void logMovement(InventoryItem item, MovementType type, Integer quantity,
-                            String reason, String userId) {
+                            int stockChange, String reason, String userId) {
         InventoryMovement movement = new InventoryMovement();
         movement.setProductId(item.getProductId());
         movement.setMovementType(type);
         movement.setQuantity(quantity);
-        movement.setPreviousStock(item.getQuantity() - quantity);
+        movement.setPreviousStock(item.getQuantity() - stockChange);
         movement.setNewStock(item.getQuantity());
         movement.setTimestamp(LocalDateTime.now());
         movement.setReason(reason);

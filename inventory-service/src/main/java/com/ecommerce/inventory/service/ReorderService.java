@@ -4,12 +4,15 @@ import com.ecommerce.inventory.entity.InventoryItem;
 import com.ecommerce.inventory.entity.OrderStatus;
 import com.ecommerce.inventory.entity.PurchaseOrder;
 import com.ecommerce.inventory.entity.Supplier;
+import com.ecommerce.inventory.repository.InventoryItemRepository;
 import com.ecommerce.inventory.repository.PurchaseOrderRepository;
 import com.ecommerce.inventory.repository.SupplierRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -24,6 +27,23 @@ public class ReorderService {
 
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final SupplierRepository supplierRepository;
+    private final InventoryItemRepository inventoryRepository;
+    private final InventoryService inventoryService;
+
+    /**
+     * Reorder a product on request, whatever its stock level
+     */
+    @Transactional
+    public PurchaseOrder reorderProduct(String productId) {
+        InventoryItem item = inventoryRepository.findByProductId(productId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found: " + productId));
+
+        PurchaseOrder po = triggerAutomaticReorder(item);
+        if (po == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No supplier configured for product: " + productId);
+        }
+        return po;
+    }
 
     /**
      * Trigger automatic reorder for low stock item
@@ -82,14 +102,26 @@ public class ReorderService {
         PurchaseOrder po = purchaseOrderRepository.findById(orderId)
             .orElseThrow(() -> new RuntimeException("Purchase order not found: " + orderId));
 
+        if (po.getStatus() == OrderStatus.RECEIVED || po.getStatus() == OrderStatus.CANCELLED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Cannot receive a purchase order that is " + po.getStatus());
+        }
+
+        // Mark it received first, so a retry after a failure cannot add the stock twice
         po.setStatus(OrderStatus.RECEIVED);
         po.setActualDeliveryDate(LocalDateTime.now());
+        po = purchaseOrderRepository.save(po);
 
-        // TODO: Update inventory quantities via InventoryService
+        if (po.getItems() != null) {
+            for (PurchaseOrder.OrderItem line : po.getItems()) {
+                int received = line.getReceivedQuantity() != null ? line.getReceivedQuantity() : line.getQuantity();
+                inventoryService.receiveStock(line.getProductId(), received, orderId);
+            }
+        }
 
         log.info("Purchase order {} received and stock updated", po.getOrderNumber());
 
-        return purchaseOrderRepository.save(po);
+        return po;
     }
 
     /**

@@ -178,10 +178,10 @@ public class PurchaseOrder {
         private String notes;
 
         /**
-         * Get line total
+         * Get line total, or null while the supplier's price is unknown
          */
         public Double getLineTotal() {
-            return quantity * unitCost;
+            return quantity != null && unitCost != null ? quantity * unitCost : null;
         }
     }
 }
