@@ -78,7 +78,7 @@ This document provides a comprehensive guide for building a production-ready e-c
 1. **MongoDB** (Port 27017)
    - Primary database for all services
    - Version: 7.0
-   - Root credentials: admin/password123
+   - Root credentials: admin / `MONGO_ROOT_PASSWORD` from `.env`
    - Database: ecommerce
    - Replica set ready configuration
 
@@ -255,7 +255,7 @@ spring:
       on-profile: docker
   data:
     mongodb:
-      uri: mongodb://admin:password123@mongodb:27017/ecommerce?authSource=admin
+      uri: mongodb://admin:${MONGO_ROOT_PASSWORD}@mongodb:27017/ecommerce?authSource=admin
     redis:
       host: redis
       port: 6379
@@ -390,7 +390,7 @@ Level 6 (Monitoring):
 environment:
   - SPRING_PROFILES_ACTIVE=docker
   - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka-server:8761/eureka/
-  - SPRING_DATA_MONGODB_URI=mongodb://admin:password123@mongodb:27017/ecommerce?authSource=admin
+  - SPRING_DATA_MONGODB_URI=mongodb://admin:${MONGO_ROOT_PASSWORD}@mongodb:27017/ecommerce?authSource=admin
   - SPRING_DATA_REDIS_HOST=redis
   - SPRING_DATA_REDIS_PORT=6379
   - APPDYNAMICS_CONTROLLER_HOST_NAME=${APPDYNAMICS_CONTROLLER_HOST_NAME}
@@ -719,7 +719,7 @@ Expected: PONG
 
 ### MongoDB Connectivity
 ```
-docker exec -it ecommerce-mongodb mongosh -u admin -p password123 --authenticationDatabase admin
+docker exec -it ecommerce-mongodb mongosh -u admin -p "$MONGO_ROOT_PASSWORD" --authenticationDatabase admin
 ```
 Expected: MongoDB shell prompt
 
@@ -835,7 +835,7 @@ Expected: No critical errors (OTEL timeouts are normal)
 ### Can't Connect to Database
 1. Verify MongoDB container is running
 2. Check connection string format
-3. Validate credentials (admin/password123)
+3. Validate credentials (admin / `MONGO_ROOT_PASSWORD` from `.env`)
 4. Ensure service is on same network
 5. Test connection: `docker exec service-name curl mongodb:27017`
 
