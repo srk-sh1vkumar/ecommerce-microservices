@@ -5,7 +5,7 @@ import com.ecommerce.user.dto.AuthResponse;
 import com.ecommerce.user.dto.LoginRequest;
 import com.ecommerce.user.dto.UserResponseDTO;
 import com.ecommerce.user.entity.User;
-import com.ecommerce.user.service.UserServiceRefactored;
+import com.ecommerce.user.service.IUserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -34,7 +34,7 @@ class UserControllerEnhancedStandaloneTest {
     private ObjectMapper objectMapper;
 
     @Mock
-    private UserServiceRefactored userService;
+    private IUserService userService;
 
     @InjectMocks
     private UserControllerEnhanced userController;

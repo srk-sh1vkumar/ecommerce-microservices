@@ -2,7 +2,7 @@ package com.ecommerce.cart.controller;
 
 import com.ecommerce.cart.dto.AddToCartRequest;
 import com.ecommerce.cart.entity.CartItem;
-import com.ecommerce.cart.service.CartService;
+import com.ecommerce.cart.service.ICartService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -33,7 +33,7 @@ class CartControllerTest {
     private ObjectMapper objectMapper;
 
     @Mock
-    private CartService cartService;
+    private ICartService cartService;
 
     @InjectMocks
     private CartController cartController;

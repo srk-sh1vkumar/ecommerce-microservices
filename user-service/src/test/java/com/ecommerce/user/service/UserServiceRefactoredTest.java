@@ -56,7 +56,7 @@ class UserServiceRefactoredTest {
     private NotificationServiceClient notificationServiceClient;
 
     @InjectMocks
-    private UserServiceRefactored userService;
+    private UserServiceImpl userService;
 
     private User testUser;
     private UserResponseDTO testUserDTO;
