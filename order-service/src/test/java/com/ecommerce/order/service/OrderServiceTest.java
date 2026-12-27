@@ -60,7 +60,7 @@ class OrderServiceTest {
     private PaymentService paymentService;
 
     @Spy
-    private JwtUtil jwtUtil = new JwtUtil();
+    private JwtUtil jwtUtil = new JwtUtil("test-key-that-is-only-used-in-this-test");
 
     @InjectMocks
     private OrderServiceImpl orderService;

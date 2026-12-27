@@ -14,7 +14,6 @@ public final class SecurityConstants {
     }
 
     // JWT Configuration
-    public static final String JWT_SECRET = "your-256-bit-secret-key-change-this-in-production-environment";
     public static final long JWT_EXPIRATION = 86400000L; // 24 hours in milliseconds
     public static final String JWT_HEADER = "Authorization";
     public static final String JWT_PREFIX = "Bearer ";

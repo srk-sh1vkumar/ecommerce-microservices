@@ -4,8 +4,6 @@ import com.ecommerce.common.exception.ServiceException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
@@ -32,10 +30,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * - Token family tracking to detect theft
  * - Automatic revocation on suspicious activity
  *
+ * Not used by any service yet. To use it, create a bean with a key from the environment.
+ *
  * @author E-commerce Development Team
  * @version 2.0
  */
-@Component
 public class RefreshTokenUtil {
 
     private final SecretKey secretKey;
@@ -44,17 +43,14 @@ public class RefreshTokenUtil {
     // In-memory store (replace with Redis in production)
     private final Map<String, RefreshTokenData> refreshTokenStore = new ConcurrentHashMap<>();
 
-    @Value("${jwt.refresh-secret:MyVerySecureRefreshTokenSecretKeyThatIsAtLeast256BitsLongForHS256Algorithm}")
-    private String refreshSecret;
-
     private static final long REFRESH_TOKEN_VALIDITY = 7 * 24 * 60 * 60 * 1000; // 7 days
 
-    public RefreshTokenUtil(JwtUtil jwtUtil) {
+    /**
+     * @param refreshSecret key for refresh tokens; must differ from the access token key
+     */
+    public RefreshTokenUtil(JwtUtil jwtUtil, String refreshSecret) {
         this.jwtUtil = jwtUtil;
-        this.secretKey = Keys.hmacShaKeyFor(
-            "MyVerySecureRefreshTokenSecretKeyThatIsAtLeast256BitsLongForHS256Algorithm"
-                .getBytes(StandardCharsets.UTF_8)
-        );
+        this.secretKey = Keys.hmacShaKeyFor(refreshSecret.getBytes(StandardCharsets.UTF_8));
     }
 
     /**
