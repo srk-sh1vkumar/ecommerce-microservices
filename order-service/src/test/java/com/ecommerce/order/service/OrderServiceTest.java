@@ -1,6 +1,7 @@
 package com.ecommerce.order.service;
 
 import com.ecommerce.common.metrics.MetricsService;
+import com.ecommerce.common.util.JwtUtil;
 import com.ecommerce.order.client.CartServiceClient;
 import com.ecommerce.order.client.NotificationServiceClient;
 import com.ecommerce.order.client.ProductServiceClient;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -56,6 +58,9 @@ class OrderServiceTest {
 
     @Mock
     private PaymentService paymentService;
+
+    @Spy
+    private JwtUtil jwtUtil = new JwtUtil("test-key-that-is-only-used-in-this-test");
 
     @InjectMocks
     private OrderServiceImpl orderService;
@@ -128,8 +133,8 @@ class OrderServiceTest {
         verify(cartServiceClient).getCartItems("test@example.com");
         verify(productServiceClient).reserveStock(eq("prod1"), argThat(r -> r.getQuantity() == 2 && "order123".equals(r.getOrderId())));
         verify(productServiceClient).reserveStock(eq("prod2"), argThat(r -> r.getQuantity() == 1 && "order123".equals(r.getOrderId())));
-        verify(productServiceClient).fulfillOrder(eq("prod1"), argThat(r -> r.getQuantity() == 2));
-        verify(productServiceClient).fulfillOrder(eq("prod2"), argThat(r -> r.getQuantity() == 1));
+        verify(productServiceClient).fulfillOrder(eq("prod1"), argThat(r -> r.getQuantity() == 2), argThat(this::isServiceToken));
+        verify(productServiceClient).fulfillOrder(eq("prod2"), argThat(r -> r.getQuantity() == 1), argThat(this::isServiceToken));
         verify(productServiceClient, never()).releaseStock(anyString(), any());
         verify(orderRepository, times(2)).save(any(Order.class));
         verify(cartServiceClient).clearCart("test@example.com");
@@ -172,7 +177,7 @@ class OrderServiceTest {
 
         verify(cartServiceClient).getCartItems("test@example.com");
         verify(productServiceClient, times(2)).reserveStock(anyString(), any());
-        verify(productServiceClient, never()).fulfillOrder(anyString(), any());
+        verify(productServiceClient, never()).fulfillOrder(anyString(), any(), any());
         verify(paymentService, never()).createPaymentIntent(any());
         verify(cartServiceClient, never()).clearCart(anyString());
         verify(metricsService, times(2)).incrementOrdersFailed();
@@ -425,5 +430,10 @@ class OrderServiceTest {
 
         verify(metricsService, times(2)).incrementOrdersFailed();
         verify(metricsService, never()).incrementOrdersPlaced();
+    }
+
+    private boolean isServiceToken(String authorization) {
+        return authorization.startsWith("Bearer ")
+                && "SERVICE".equals(jwtUtil.getRoleFromToken(authorization.substring("Bearer ".length())));
     }
 }

@@ -373,10 +373,11 @@ echo "<token>" | cut -d. -f2 | base64 -d | jq
 
 1. **JWT secret mismatch**:
    ```bash
-   # Ensure JWT_SECRET is set in .env
-   grep JWT_SECRET .env
-   # Restart all services to pick up new secret
-   docker-compose restart
+   # Ensure JWT_SECRET is set in .env (at least 32 characters; create with: openssl rand -hex 32)
+   # Services do not start without it
+   grep -c '^JWT_SECRET=' .env
+   # Recreate the services to pick up a new secret (a plain restart keeps the old one)
+   docker-compose up -d
    ```
 
 2. **Token expired**:

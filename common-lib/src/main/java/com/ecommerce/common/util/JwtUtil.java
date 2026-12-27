@@ -6,6 +6,8 @@ import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
@@ -32,6 +34,9 @@ public class JwtUtil {
 
     private static final Logger logger = LoggerFactory.getLogger(JwtUtil.class);
 
+    /** Shortest key that HMAC-SHA256 allows. */
+    private static final int MIN_SECRET_BYTES = 32;
+
     private final SecretKey secretKey;
     private final long expirationTime;
 
@@ -47,10 +52,21 @@ public class JwtUtil {
     }
 
     /**
-     * Constructor with default configuration.
+     * Constructor used by the services.
+     *
+     * @param secret key from the JWT_SECRET environment variable, the same for every service
      */
-    public JwtUtil() {
-        this(SecurityConstants.JWT_SECRET, SecurityConstants.JWT_EXPIRATION);
+    @Autowired
+    public JwtUtil(@Value("${jwt.secret:}") String secret) {
+        this(requireStrong(secret), SecurityConstants.JWT_EXPIRATION);
+    }
+
+    private static String requireStrong(String secret) {
+        if (secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException(
+                    "Set JWT_SECRET to a random value of at least " + MIN_SECRET_BYTES + " characters");
+        }
+        return secret;
     }
 
     /**

@@ -1,5 +1,8 @@
 package com.ecommerce.order.controller;
 
+import com.ecommerce.common.security.AccessRules;
+import com.ecommerce.order.security.OrderAccess;
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.ecommerce.order.dto.OrderTrackingResponse;
 import com.ecommerce.order.dto.StatusUpdateRequest;
 import com.ecommerce.order.entity.Order;
@@ -42,6 +45,7 @@ public class OrderTrackingController {
      * @return Order tracking response with timeline
      */
     @GetMapping("/{orderId}/tracking")
+    @PreAuthorize(OrderAccess.OWNER_OR_STAFF)
     @Operation(summary = "Get order tracking", description = "Retrieve order tracking information with complete timeline")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Successfully retrieved tracking information"),
@@ -68,6 +72,7 @@ public class OrderTrackingController {
      * @return List of status history entries
      */
     @GetMapping("/{orderId}/timeline")
+    @PreAuthorize(OrderAccess.OWNER_OR_STAFF)
     @Operation(summary = "Get order timeline", description = "Retrieve complete history of order status changes")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Successfully retrieved timeline"),
@@ -95,6 +100,7 @@ public class OrderTrackingController {
      * @return Updated order
      */
     @PutMapping("/{orderId}/status")
+    @PreAuthorize(AccessRules.STAFF)
     @Operation(summary = "Update order status", description = "Update order status with validation")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Successfully updated order status"),
@@ -126,6 +132,7 @@ public class OrderTrackingController {
      * @return Set of valid next statuses
      */
     @GetMapping("/{orderId}/available-transitions")
+    @PreAuthorize(OrderAccess.OWNER_OR_STAFF)
     @Operation(summary = "Get available transitions", description = "Get all possible next statuses for an order")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Successfully retrieved available transitions"),
@@ -152,6 +159,7 @@ public class OrderTrackingController {
      * @return Updated order
      */
     @PostMapping("/{orderId}/confirm")
+    @PreAuthorize(AccessRules.STAFF)
     @Operation(summary = "Confirm order", description = "Mark order as confirmed (payment successful)")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Successfully confirmed order"),
@@ -184,6 +192,7 @@ public class OrderTrackingController {
      * @return Updated order
      */
     @PostMapping("/{orderId}/ship")
+    @PreAuthorize(AccessRules.STAFF)
     @Operation(summary = "Ship order", description = "Mark order as shipped with tracking information")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Successfully shipped order"),
@@ -218,6 +227,7 @@ public class OrderTrackingController {
      * @return Updated order
      */
     @PostMapping("/{orderId}/deliver")
+    @PreAuthorize(AccessRules.STAFF)
     @Operation(summary = "Mark order as delivered", description = "Mark order as successfully delivered")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Successfully marked as delivered"),
@@ -249,6 +259,7 @@ public class OrderTrackingController {
      * @return Updated order
      */
     @PostMapping("/{orderId}/cancel")
+    @PreAuthorize(OrderAccess.OWNER_OR_STAFF)
     @Operation(summary = "Cancel order", description = "Cancel an order with reason")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Successfully cancelled order"),

@@ -1,6 +1,8 @@
 package com.ecommerce.order.service;
 
+import com.ecommerce.common.constants.SecurityConstants;
 import com.ecommerce.common.metrics.MetricsService;
+import com.ecommerce.common.util.JwtUtil;
 import com.ecommerce.order.entity.Order;
 import com.ecommerce.order.entity.OrderItem;
 import com.ecommerce.order.entity.OrderStatus;
@@ -50,6 +52,9 @@ public class OrderServiceImpl implements IOrderService {
 
     @Autowired
     private PaymentService paymentService;
+
+    @Autowired
+    private JwtUtil jwtUtil;
 
     @Override
     @CacheEvict(value = {"userOrders", "ordersByStatus"}, allEntries = true)
@@ -277,12 +282,17 @@ public class OrderServiceImpl implements IOrderService {
     private void fulfillOrderStock(List<CartItemDTO> cartItems, String orderId) {
         logger.info("Fulfilling stock for order: {}", orderId);
 
+        // Customers may not reduce stock, so this call is made as order-service itself
+        String serviceAuthorization = "Bearer "
+                + jwtUtil.generateTokenWithRole("order-service", SecurityConstants.SERVICE_ROLE);
+
         for (CartItemDTO item : cartItems) {
             try {
                 ProductServiceClient.ReservationRequest fulfillRequest =
                         new ProductServiceClient.ReservationRequest(item.getQuantity(), orderId);
 
-                Map<String, Object> result = productServiceClient.fulfillOrder(item.getProductId(), fulfillRequest);
+                Map<String, Object> result = productServiceClient.fulfillOrder(
+                        item.getProductId(), fulfillRequest, serviceAuthorization);
 
                 logger.info("Fulfilled {} units of product {} for order {}. Is low stock: {}",
                         item.getQuantity(), item.getProductId(), orderId, result.get("isLowStock"));

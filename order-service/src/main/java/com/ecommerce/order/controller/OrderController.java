@@ -1,5 +1,7 @@
 package com.ecommerce.order.controller;
 
+import com.ecommerce.common.security.AccessRules;
+import com.ecommerce.order.security.OrderAccess;
 import com.ecommerce.order.entity.Order;
 import com.ecommerce.order.service.IOrderService;
 import com.ecommerce.order.dto.CheckoutRequest;
@@ -43,7 +45,7 @@ public class OrderController {
             @ApiResponse(responseCode = "401", description = "Unauthorized - authentication required")
     })
     @PostMapping("/checkout")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(AccessRules.REQUEST_OWNER_OR_STAFF)
     public ResponseEntity<Order> checkout(
             @Parameter(description = "Checkout request with user email and shipping address", required = true)
             @jakarta.validation.Valid @RequestBody CheckoutRequest request) {
@@ -66,7 +68,7 @@ public class OrderController {
             @ApiResponse(responseCode = "401", description = "Unauthorized - authentication required")
     })
     @GetMapping("/history/{userEmail}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(AccessRules.OWNER_OR_STAFF)
     public ResponseEntity<List<Order>> getOrderHistory(
             @Parameter(description = "User email", required = true, example = "user@example.com")
             @PathVariable String userEmail) {
@@ -86,7 +88,7 @@ public class OrderController {
             @ApiResponse(responseCode = "401", description = "Unauthorized - authentication required")
     })
     @GetMapping("/{orderId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(OrderAccess.OWNER_OR_STAFF)
     public ResponseEntity<Order> getOrderById(
             @Parameter(description = "Order ID", required = true, example = "507f1f77bcf86cd799439011")
             @PathVariable String orderId) {
@@ -106,6 +108,7 @@ public class OrderController {
             @ApiResponse(responseCode = "200", description = "Verification result (true/false)")
     })
     @GetMapping("/verify-purchase")
+    @PreAuthorize(AccessRules.OWNER_OR_STAFF)
     public ResponseEntity<Boolean> verifyPurchase(
             @Parameter(description = "User email", required = true)
             @RequestParam String userEmail,

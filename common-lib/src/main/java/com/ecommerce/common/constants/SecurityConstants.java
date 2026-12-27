@@ -14,7 +14,6 @@ public final class SecurityConstants {
     }
 
     // JWT Configuration
-    public static final String JWT_SECRET = "your-256-bit-secret-key-change-this-in-production-environment";
     public static final long JWT_EXPIRATION = 86400000L; // 24 hours in milliseconds
     public static final String JWT_HEADER = "Authorization";
     public static final String JWT_PREFIX = "Bearer ";
@@ -24,6 +23,8 @@ public final class SecurityConstants {
     public static final String DEFAULT_USER_ROLE = "USER";
     public static final String ADMIN_ROLE = "ADMIN";
     public static final String VENDOR_ROLE = "VENDOR";
+    /** Role in tokens that a service creates to call another service as itself. */
+    public static final String SERVICE_ROLE = "SERVICE";
 
     // Password Validation
     public static final int MIN_PASSWORD_LENGTH = 8;

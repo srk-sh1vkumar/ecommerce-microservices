@@ -160,7 +160,9 @@ jobs:
           MONGO_ROOT_USERNAME=admin
           MONGO_ROOT_PASSWORD=password
           REDIS_PASSWORD=redis123
-          JWT_SECRET=test-secret-key-for-ci-pipeline
+          JWT_SECRET=$(openssl rand -hex 32)
+          GRAFANA_ADMIN_PASSWORD=$(openssl rand -hex 16)
+          MONITORING_ADMIN_PASSWORD=$(openssl rand -hex 16)
           STRIPE_API_KEY=sk_test_dummy
           GMAIL_USERNAME=test@example.com
           GMAIL_PASSWORD=dummy

@@ -1,5 +1,7 @@
 package com.ecommerce.user.controller;
 
+import com.ecommerce.common.security.AccessRules;
+import com.ecommerce.user.security.UserAccess;
 import com.ecommerce.common.dto.ApiResponse;
 import com.ecommerce.common.exception.ErrorResponse;
 import com.ecommerce.user.dto.AuthResponse;
@@ -125,6 +127,7 @@ public class UserControllerEnhanced {
             )
     })
     @GetMapping("/{email}")
+    @PreAuthorize(AccessRules.STAFF + " or authentication.name.equalsIgnoreCase(#email)")
     public ResponseEntity<ApiResponse<UserResponseDTO>> getUserByEmail(
             @Parameter(description = "User email address", required = true, example = "user@example.com")
             @PathVariable String email) {
@@ -157,7 +160,7 @@ public class UserControllerEnhanced {
             )
     })
     @PutMapping("/{userId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize(UserAccess.OWNER_OR_STAFF)
     public ResponseEntity<ApiResponse<UserResponseDTO>> updateProfile(
             @Parameter(description = "User ID", required = true)
             @PathVariable String userId,

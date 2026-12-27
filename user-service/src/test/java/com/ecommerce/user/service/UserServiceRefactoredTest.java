@@ -200,6 +200,26 @@ class UserServiceRefactoredTest {
     }
 
     @Test
+    @DisplayName("Register - Should ignore a role and account ID chosen by the caller")
+    void register_WithChosenRoleAndId_ShouldIgnoreThem() {
+        for (String role : new String[] {"ADMIN", "SERVICE"}) {
+            User newUser = new User();
+            newUser.setId("existing-account");
+            newUser.setEmail("newuser@example.com");
+            newUser.setPassword("StrongPass123!");
+            newUser.setFirstName("Jane");
+            newUser.setLastName("Smith");
+            newUser.setRole(role);
+            when(userRepository.save(any(User.class))).thenReturn(newUser);
+
+            userService.register(newUser);
+
+            assertThat(newUser.getRole()).isEqualTo("USER");
+            assertThat(newUser.getId()).isNull();
+        }
+    }
+
+    @Test
     @DisplayName("Register - Should fail when email already exists")
     void register_WithExistingEmail_ShouldThrowException() {
         // Arrange
