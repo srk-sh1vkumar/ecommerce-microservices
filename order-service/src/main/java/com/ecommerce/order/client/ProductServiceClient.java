@@ -35,10 +35,12 @@ public interface ProductServiceClient {
 
     /**
      * Fulfill order (reduce stock and reserved quantity).
+     * Customers may not do this, so the caller passes a service token.
      */
     @PostMapping("/api/inventory/{productId}/fulfill")
     Map<String, Object> fulfillOrder(@PathVariable("productId") String productId,
-                                      @RequestBody ReservationRequest request);
+                                      @RequestBody ReservationRequest request,
+                                      @RequestHeader("Authorization") String authorization);
 
     /**
      * Request DTO for stock reservations.

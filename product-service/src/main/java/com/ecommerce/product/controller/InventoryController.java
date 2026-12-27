@@ -169,7 +169,7 @@ public class InventoryController {
             @ApiResponse(responseCode = "404", description = "Product not found")
     })
     @PostMapping("/{productId}/fulfill")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SERVICE', 'ADMIN', 'MANAGER')")
     public ResponseEntity<?> fulfillOrder(
             @Parameter(description = "Product ID", required = true)
             @PathVariable String productId,
