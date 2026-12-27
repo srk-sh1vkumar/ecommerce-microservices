@@ -12,6 +12,21 @@ spring:
       port: 6379
   cache:
     type: redis
+  # Email Configuration
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    from: ${MAIL_FROM:noreply@example.com}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
 
 eureka:
   client:
@@ -28,6 +43,9 @@ management:
   endpoint:
     health:
       show-details: always
+  health:
+    mail:
+      enabled: ${MAIL_ENABLED:false}
 
 # Stripe Payment Configuration
 stripe:
@@ -44,23 +62,6 @@ twilio:
     token: ${TWILIO_AUTH_TOKEN:}
   phone:
     number: ${TWILIO_PHONE_NUMBER:}
-
-# Email Configuration
-spring:
-  mail:
-    enabled: ${MAIL_ENABLED:false}
-    host: ${MAIL_HOST:smtp.gmail.com}
-    port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME:}
-    password: ${MAIL_PASSWORD:}
-    from: ${MAIL_FROM:noreply@example.com}
-    properties:
-      mail:
-        smtp:
-          auth: true
-          starttls:
-            enable: true
-            required: true
 
 # Application Configuration
 app:
