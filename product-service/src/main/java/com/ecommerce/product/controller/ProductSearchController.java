@@ -71,7 +71,7 @@ public class ProductSearchController {
      * @param size Page size (default: 20)
      * @return Search results
      */
-    @GetMapping
+    @GetMapping(params = "keyword")
     @Operation(summary = "Quick keyword search",
                description = "Simple keyword search on product name and description")
     public ResponseEntity<ProductSearchResponse> quickSearch(
