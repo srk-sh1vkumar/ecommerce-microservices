@@ -139,10 +139,9 @@ public class UserServiceImpl implements IUserService {
         String hashedPassword = passwordEncoder.encode(user.getPassword());
         user.setPassword(hashedPassword);
 
-        // Set default role if not specified
-        if (user.getRole() == null || user.getRole().isEmpty()) {
-            user.setRole(SecurityConstants.DEFAULT_USER_ROLE);
-        }
+        // Anyone can call this, so never accept a role, or the ID of an existing account
+        user.setId(null);
+        user.setRole(SecurityConstants.DEFAULT_USER_ROLE);
 
         // Save user
         User savedUser = userRepository.save(user);
